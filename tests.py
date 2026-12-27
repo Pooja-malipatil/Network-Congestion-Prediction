@@ -7,6 +7,7 @@ from pathlib import Path
 import joblib
 import pandas as pd
 from train_model import load_csv, IDENTIFIER, USELESS_COLUMNS, TARGET
+from predict_utils import predict_batch, explain_prediction
 
 ROOT = Path(__file__).resolve().parent
 CLASSES = {"NC", "4G_RAN_CONGESTION", "4G_BACKHAUL_CONGESTION", "3G_BACKHAUL_CONGESTION"}
@@ -68,9 +69,41 @@ def t6():
     return "Dashboard opened and showed a prediction: " + [m.value for m in at.metric][-1]
 
 
+def t7():
+    model = joblib.load(ROOT / "outputs" / "model.joblib")
+    data = load_csv(ROOT / "data" / "test_upd.csv").head(500)
+    out = predict_batch(model, data)
+    assert len(out) == 500 and set(out["Predicted_Congestion"]) <= CLASSES
+    assert out["Confidence"].between(0, 1).all()
+    return f"Predicted {len(out)} rows with valid classes and confidence between 0 and 1"
+
+
+def t8():
+    model = joblib.load(ROOT / "outputs" / "model.joblib")
+    bad = load_csv(ROOT / "data" / "test_upd.csv").head(5).drop(columns=["subscriber_count"])
+    try:
+        predict_batch(model, bad)
+    except ValueError as e:
+        return f"Rejected invalid file: {e}"
+    raise AssertionError("File with a missing column was accepted")
+
+
+def t9():
+    model = joblib.load(ROOT / "outputs" / "model.joblib")
+    train = load_csv(ROOT / "data" / "train_upd.csv")
+    cols = list(model.feature_names_in_)
+    row = train[cols].head(1).reset_index(drop=True)
+    feats = pd.read_csv(ROOT / "outputs" / "feature_importance.csv")["feature"].head(10).tolist()
+    label, effects = explain_prediction(model, row, feats, train[feats].median())
+    assert label in CLASSES and len(effects) == 10 and effects.notna().all()
+    return f"Explanation for {label}: {len(effects)} inputs scored"
+
+
 for tid, name, f in [("T1", "Dataset loading", t1), ("T2", "Congestion classification", t2),
                      ("T3", "Dataset validation (missing file)", t3), ("T4", "Model prediction", t4),
-                     ("T5", "Model saving", t5), ("T6", "Dashboard prediction", t6)]:
+                     ("T5", "Model saving", t5), ("T6", "Dashboard prediction", t6),
+                     ("T7", "Batch prediction", t7), ("T8", "Invalid CSV rejected", t8),
+                     ("T9", "Prediction explanation", t9)]:
     check(tid, name, f)
 
 print()

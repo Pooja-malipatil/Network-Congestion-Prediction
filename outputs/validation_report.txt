@@ -1,20 +1,22 @@
+Logistic Regression: validation=0.7937, cv=0.7905
 Random Forest: validation=0.7441, cv=0.7430
-Gradient Boosting: validation=0.7970, cv=0.7932
+Gradient Boosting (default): validation=0.7970, cv=0.7932
+Gradient Boosting (tuned): validation=0.8012, cv=0.7993
 
-Best model: Gradient Boosting
+Best model: Gradient Boosting (tuned)
 
                         precision    recall  f1-score   support
 
-3G_BACKHAUL_CONGESTION       0.77      0.79      0.78      4922
-4G_BACKHAUL_CONGESTION       0.70      0.70      0.70      4941
+3G_BACKHAUL_CONGESTION       0.78      0.80      0.79      4922
+4G_BACKHAUL_CONGESTION       0.71      0.71      0.71      4941
      4G_RAN_CONGESTION       0.83      0.79      0.81      4834
-                    NC       0.89      0.90      0.90      4943
+                    NC       0.89      0.91      0.90      4943
 
               accuracy                           0.80     19640
              macro avg       0.80      0.80      0.80     19640
           weighted avg       0.80      0.80      0.80     19640
 
-[[3904  489    3  526]
- [ 668 3467  803    3]
- [  20  986 3828    0]
- [ 487    0    2 4454]]
+[[3917  452    1  552]
+ [ 676 3496  765    4]
+ [  18 1003 3813    0]
+ [ 433    0    0 4510]]

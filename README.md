@@ -2,9 +2,9 @@
 
 # 📡 4G Network Congestion Prediction
 
-### Machine Learning–Based Classification of Cellular Network Congestion
+### Machine-learning classification of the *cause* of congestion in 4G cells
 
-Predict the type of congestion in a cellular network cell using traffic, subscriber, timing, and radio access network (RAN) information.
+Tells network teams whether a congested cell has a **radio (RAN)** problem or a **backhaul** problem, from traffic, subscriber and cell data.
 
 <br>
 
@@ -12,334 +12,278 @@ Predict the type of congestion in a cellular network cell using traffic, subscri
 ![Scikit-learn](https://img.shields.io/badge/Scikit--learn-Machine_Learning-F7931E?style=for-the-badge&logo=scikitlearn&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-Dashboard-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)
 ![Pandas](https://img.shields.io/badge/Pandas-Data_Analysis-150458?style=for-the-badge&logo=pandas&logoColor=white)
+![Tests](https://img.shields.io/badge/Tests-9_passing-2EA44F?style=for-the-badge)
 
 </div>
 
 ---
 
+## 📑 Table of Contents
+
+- [Overview](#-overview) · [Results at a glance](#-results-at-a-glance) · [Dashboard](#-dashboard)
+- [Congestion classes](#-congestion-classes) · [Dataset](#-dataset) · [How it works](#%EF%B8%8F-how-it-works)
+- [Model performance](#-model-performance) · [Getting started](#-getting-started) · [Using batch prediction](#-using-batch-prediction)
+- [Testing](#-testing) · [Project structure](#-project-structure) · [Limitations](#-limitations-and-honest-notes)
+- [Troubleshooting](#-troubleshooting) · [Roadmap](#-roadmap) · [Author](#-author)
+
 ## 📌 Overview
 
-Network congestion can affect mobile network performance, reduce service quality, and create a poor user experience. Identifying the type of congestion helps network operators understand where a problem may be occurring and investigate it more efficiently.
+A congested cell slows the network for every user, but the fix depends on the **cause**: an overloaded radio part of the tower (RAN) or an overloaded link to the core network (3G/4G backhaul). A simple "busy" alert cannot tell these apart, and checking thousands of cells by hand is slow.
 
-This project uses **supervised machine learning** to classify cellular network observations into one of four congestion categories. It analyzes network-related information such as subscriber count, application traffic, time-related fields, cell configuration, and RAN vendor.
+This project trains a **supervised classifier** that reads one observation of a cell (application traffic, subscriber count, time, cell settings and RAN vendor) and predicts one of **four congestion classes**. It then makes the result usable through a **Streamlit dashboard** that can explore the data, compare models, predict single examples with an explanation, and score whole CSV files.
 
-Two machine learning models are evaluated:
+**What the project includes**
 
-- **Random Forest Classifier**
-- **HistGradientBoosting Classifier**
+- A reproducible training script that compares **four models** with a stratified holdout and **5-fold cross-validation**.
+- A leakage-aware scikit-learn **Pipeline** (identifier and constant columns removed, vendor one-hot encoded).
+- **Permutation feature importance** to show which inputs matter.
+- A **four-tab dashboard**: Explore Data, Models and Features, Try It Yourself (with explanation), Batch Prediction.
+- **Nine automated tests** covering data loading, errors, saving, prediction, explanation and the dashboard.
 
-The better-performing model is selected using 5-fold cross-validation, trained on the complete labelled dataset, and used to generate predictions for the separate test dataset.
+## ✨ Results at a glance
 
-A **Streamlit dashboard** makes it possible to explore the dataset, review important features, and try the trained classifier interactively.
-
-## 🎯 Project Objectives
-
-- Analyze cellular network data to understand congestion patterns.
-- Classify network observations into four congestion categories.
-- Compare Random Forest and HistGradientBoosting models.
-- Evaluate model performance using validation accuracy and 5-fold cross-validation.
-- Identify influential input features using permutation importance.
-- Generate predictions for an unlabelled test dataset.
-- Present the analysis and predictions through an interactive dashboard.
-
-## 🧠 Congestion Categories
-
-The model predicts one of the following classes:
-
-| Class | Description |
+| | |
 |---|---|
-| `NC` | No congestion |
-| `4G_RAN_CONGESTION` | Congestion in the 4G Radio Access Network (RAN) |
-| `4G_BACKHAUL_CONGESTION` | Congestion in the 4G backhaul connection |
-| `3G_BACKHAUL_CONGESTION` | Congestion in the 3G backhaul connection |
+| **Best model** | Gradient Boosting (tuned), selected automatically by 5-fold CV |
+| **Validation accuracy** | **80.12%** on a stratified 25% holdout (19,640 rows) |
+| **5-fold CV accuracy** | **79.93%** |
+| **Improvement over Random Forest** | about **+5.7 points** (74.41% → 80.12%) |
+| **Easiest class** | No congestion (F1 ≈ 0.90) |
+| **Hardest class** | 4G backhaul (F1 ≈ 0.71), confused with 4G RAN and 3G backhaul |
 
-## 🛠️ Technology Stack
+> These are validation scores on labelled data. The supplied test file has **no labels**, so no test-set accuracy can be reported. See [Limitations](#-limitations-and-honest-notes).
 
-| Technology | Usage |
+## 🖥️ Dashboard
+
+Start it with `python -m streamlit run app.py`.
+
+| Tab | What you can do |
 |---|---|
-| Python | Main programming language |
-| Pandas | Dataset loading and manipulation |
-| NumPy | Numerical computing |
-| Scikit-learn | Preprocessing, model training, and evaluation |
-| Random Forest | Classification model |
-| HistGradientBoosting | Classification model |
-| Matplotlib & Seaborn | Exploratory data visualization in the notebook |
-| Joblib | Saving and loading the trained model |
-| Streamlit | Interactive web dashboard |
-| Jupyter Notebook | Exploratory data analysis and model experimentation |
+| 📊 **Explore Data** | See row counts, class and vendor distributions, application traffic statistics, and browse or filter records. |
+| ⭐ **Models and Features** | Compare all four models (validation accuracy, macro F1, CV accuracy) and view the top 15 permutation-importance features. |
+| 🤖 **Try It Yourself** | Pick an example of any class, edit the 5 most important inputs, see the predicted class and probabilities, and see **which inputs supported the prediction**. |
+| 📁 **Batch Prediction** | Upload a CSV (or use the project's test file) and get a predicted class and confidence for every row, with a download button. |
+
+<!-- Add your screenshots to docs/images/ and uncomment:
+![Explore Data](docs/images/explore.png)
+![Models and Features](docs/images/models.png)
+![Try It Yourself](docs/images/try-it.png)
+![Batch Prediction](docs/images/batch.png)
+-->
+
+## 🧠 Congestion Classes
+
+| Class | Meaning | Typical fix |
+|---|---|---|
+| `NC` | No congestion | None needed |
+| `4G_RAN_CONGESTION` | The radio part of the 4G cell is overloaded | Radio capacity, load balancing |
+| `4G_BACKHAUL_CONGESTION` | The 4G link to the core network is overloaded | Backhaul capacity |
+| `3G_BACKHAUL_CONGESTION` | The 3G link to the core network is overloaded | 3G backhaul capacity |
+
+## 📊 Dataset
+
+| File | Records | Columns | Description |
+|---|---:|---:|---|
+| `data/train_upd.csv` | 78,560 | 39 | Labelled data for training and evaluation |
+| `data/test_upd.csv` | 26,305 | 38 | Unlabelled data to predict |
+
+- **Target:** `Congestion_Type` (four balanced classes, about 19,300–19,800 rows each).
+- **Identifier:** `cell_name` (unique per row, excluded from learning).
+- **No missing values** in either file.
+- **Inputs used (34 columns):** application traffic (`*_total_bytes`), `subscriber_count`, day / hour / minute, `beam_direction`, `cell_range`, `tilt`, `ran_vendor`.
+- **Excluded columns:** `cell_name` (identifier), `par_year`, `par_month`, `4G_rat` (same value in every row, so they carry no information).
+
+## ⚙️ How It Works
+
+```mermaid
+flowchart TD
+    A["train_upd.csv and test_upd.csv"] --> B["Load data with file checks"]
+    B --> C["Remove identifier and constant columns"]
+    C --> D["Stratified 75/25 split"]
+    D --> E["Pipeline: one-hot encode vendor, scale for Logistic Regression"]
+    E --> F1["Logistic Regression"]
+    E --> F2["Random Forest"]
+    E --> F3["Gradient Boosting (default)"]
+    E --> F4["Gradient Boosting (tuned)"]
+    F1 --> G["Validation accuracy, macro F1 and 5-fold CV"]
+    F2 --> G
+    F3 --> G
+    F4 --> G
+    G --> H["Select best model by CV accuracy"]
+    H --> I["Classification report, confusion matrix, permutation importance"]
+    I --> J["Refit best model on all labelled rows"]
+    J --> K["Save model, predictions, importance and comparison table"]
+    K --> L["Streamlit dashboard and tests"]
+```
+
+**1. Data preparation.** Load the CSVs (with a clear error if a file is missing), drop `cell_name` and the three constant columns, and separate the target. The vendor name is one-hot encoded **inside the Pipeline**, so training and prediction always use identical transforms.
+
+**2. Model comparison.** Four models are trained on the same stratified split and scored with the same 5-fold cross-validation:
+
+| Model | Why it is included |
+|---|---|
+| Logistic Regression | Simple, fast baseline (inputs are standardised) |
+| Random Forest | Many decision trees voting; the Phase-1 model |
+| Gradient Boosting (default) | Trees built one after another, each fixing the previous errors |
+| Gradient Boosting (tuned) | Smaller trees (15 leaves), lower learning rate (0.05), 800 iterations, minimum 50 rows per leaf |
+
+**3. Selection and final model.** The model with the best CV accuracy is selected, evaluated in detail, then **refit on all labelled rows** to predict the test file.
+
+**4. Feature importance.** Permutation importance shuffles one input at a time and measures the accuracy drop; a bigger drop means the model relies on that input more.
+
+**5. Explaining one prediction.** For each of the top 10 inputs, the dashboard replaces the value with the typical (median) value and measures how much the probability of the predicted class drops. This is a simple *feature-ablation* explanation, not SHAP: it shows which inputs support the prediction for this one example.
+
+## 📈 Model Performance
+
+Scores from `outputs/model_comparison.csv` (stratified 25% holdout, 19,640 rows, `random_state=42`, and 5-fold CV on all labelled rows):
+
+| Model | Validation accuracy | 5-fold CV accuracy |
+|---|---:|---:|
+| Logistic Regression | 79.37% | 79.05% |
+| Random Forest | 74.41% | 74.30% |
+| Gradient Boosting (default) | 79.70% | 79.32% |
+| **Gradient Boosting (tuned)** | **80.12%** | **79.93%** |
+
+### Class-wise results (selected model, validation split)
+
+| Class | Precision | Recall | F1-score | Support |
+|---|---:|---:|---:|---:|
+| 3G backhaul | 0.78 | 0.80 | 0.79 | 4,922 |
+| 4G backhaul | 0.71 | 0.71 | 0.71 | 4,941 |
+| 4G RAN | 0.83 | 0.79 | 0.81 | 4,834 |
+| No congestion (NC) | 0.89 | 0.91 | 0.90 | 4,943 |
+| **Accuracy** | | | **0.80** | 19,640 |
+
+**What the numbers say**
+
+- Switching from Random Forest to boosting is the big gain (about +5 points).
+- Tuning adds only about **+0.4 points**. A plain **Logistic Regression reaches 79.4%**, so the data itself seems to limit accuracy to roughly 80%.
+- Most mistakes are between **4G backhaul and 4G RAN**; the available inputs do not separate these two well.
+
+## 🚀 Getting Started
+
+**Prerequisites:** Python 3.10+, pip, Git.
+
+```bash
+git clone https://github.com/Pooja-malipatil/Network-Congestion-Prediction.git
+cd Network-Congestion-Prediction
+
+# create and activate a virtual environment
+python -m venv .venv
+.venv\Scripts\activate          # Windows
+# source .venv/bin/activate     # macOS / Linux
+
+pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+**Train, test, and launch (in this order):**
+
+```bash
+python train_model.py              # trains 4 models, saves everything to outputs/ (takes a few minutes)
+python tests.py                    # runs the 9 tests
+python -m streamlit run app.py     # opens the dashboard
+```
+
+Use `python -m streamlit` so the dashboard runs with the same Python (and scikit-learn version) that trained the model.
+
+**Files created in `outputs/`:**
+
+| File | Description |
+|---|---|
+| `model.joblib` | Saved trained Pipeline |
+| `congestion_predictions.csv` | Predictions for the 26,305 test rows |
+| `feature_importance.csv` | Permutation importance of each input |
+| `model_comparison.csv` | Scores of the four models |
+| `validation_report.txt` | Scores, classification report and confusion matrix |
+
+## 📁 Using Batch Prediction
+
+1. Open the **Batch Prediction** tab.
+2. Upload a CSV, or tick *Use the project's test file* for a demo.
+3. The file needs the same input columns as `test_upd.csv`. `cell_name` is optional and extra columns are ignored.
+4. You get `Predicted_Congestion` and `Confidence` for each row, a class-count chart, and a **Download predictions** button.
+
+If a required column is missing, the dashboard lists the missing column names instead of crashing.
+
+## ✅ Testing
+
+`python tests.py` runs nine checks and prints PASS or FAIL for each:
+
+| ID | Test | What it checks |
+|---|---|---|
+| T1 | Dataset loading | Training CSV loads |
+| T2 | Congestion classification | The model predicts all four classes |
+| T3 | Dataset validation | A missing file gives a clear error message |
+| T4 | Model prediction | A valid row gets one of the four classes |
+| T5 | Model saving | `model.joblib` exists, loads, and predictions file is complete |
+| T6 | Dashboard prediction | The dashboard runs and shows a prediction |
+| T7 | Batch prediction | 500 rows get valid classes and confidence between 0 and 1 |
+| T8 | Invalid CSV rejected | A file with a missing column is refused with a clear message |
+| T9 | Prediction explanation | Ten inputs are scored for one prediction |
 
 ## 📂 Project Structure
 
 ```text
 Network-Congestion-Prediction/
-│
 ├── data/
 │   ├── train_upd.csv
 │   ├── test_upd.csv
 │   └── DATASET_SUMMARY.txt
-│
 ├── notebooks/
 │   └── 4G_Network_Congestion_Analysis.ipynb
-│
-├── outputs/
+├── outputs/                      # created by train_model.py
 │   ├── model.joblib
 │   ├── congestion_predictions.csv
 │   ├── feature_importance.csv
+│   ├── model_comparison.csv
 │   └── validation_report.txt
-│
-├── app.py
-├── train_model.py
-├── tests.py
+├── app.py                        # Streamlit dashboard (4 tabs)
+├── train_model.py                # model comparison, selection, saving
+├── predict_utils.py              # batch prediction and explanation helpers
+├── tests.py                      # 9 automated tests
 ├── requirements.txt
 └── README.md
 ```
 
-## 📊 Dataset Description
+## ⚠️ Limitations and Honest Notes
 
-The project includes two CSV datasets:
+- **No test-set accuracy.** `test_upd.csv` has no labels; all scores are from validation and cross-validation on the labelled file.
+- **Slight optimism in the tuned score.** The tuned settings were chosen after looking at the same validation split used for reporting, so the 80.12% may be a little optimistic. The 5-fold CV score (79.93%) is the safer number.
+- **Random split, not time-based.** Rows are split randomly, so the result does not prove how the model behaves on future weeks of data.
+- **Dashboard examples are training rows.** "Try It Yourself" samples from the training data, so the model has seen them. They demonstrate the tool; they are not independent test cases.
+- **Explanations are local and simple.** Feature ablation shows what supports one prediction; it is not a causal explanation.
+- **Accuracy ceiling.** A linear model scores almost the same as boosting, which suggests the inputs cannot fully separate 4G backhaul from 4G RAN.
 
-| Dataset | Records | Columns | Description |
-|---|---:|---:|---|
-| `train_upd.csv` | 78,560 | 39 | Labelled data used for model training and evaluation |
-| `test_upd.csv` | 26,305 | 38 | Unlabelled data used to generate predictions |
+## 🛠️ Troubleshooting
 
-**Target column:** `Congestion_Type`  
-**Identifier column:** `cell_name`
-
-The training dataset contains four congestion classes with relatively balanced class distributions. The dataset summary reports no missing values in either dataset.
-
-### Input Features
-
-The input data includes:
-
-- **Time information:** day, hour, and minute.
-- **Subscriber information:** subscriber count.
-- **Application traffic:** total bytes for web browsing, video, social networking, gaming, communication, file sharing, and other application categories.
-- **Cell configuration:** beam direction, cell range, and tilt.
-- **Network information:** RAN vendor.
-
-The `cell_name` identifier and the columns `par_year`, `par_month`, and `4G_rat` are excluded from model training by the current implementation.
-
-## ⚙️ Machine Learning Workflow
-
-```mermaid
-flowchart TD
-    A["Training and Test CSV Files"] --> B["Exploratory Data Analysis"]
-    B --> C["Data Preparation"]
-    C --> D["Remove Identifier and Uninformative Columns"]
-    D --> E["One-Hot Encode Categorical Features"]
-    E --> F["Train Random Forest"]
-    E --> G["Train HistGradientBoosting"]
-    F --> H["Compare Validation and 5-Fold CV Scores"]
-    G --> H
-    H --> I["Select Best Performing Model"]
-    I --> J["Evaluate with Classification Report and Confusion Matrix"]
-    J --> K["Permutation Feature Importance"]
-    K --> L["Retrain Selected Model on All Labelled Data"]
-    L --> M["Save Model and Generate Test Predictions"]
-    M --> N["Streamlit Dashboard"]
-```
-
-### 1. Data Preparation
-
-- Load the labelled training dataset and unlabelled test dataset.
-- Separate `Congestion_Type` as the target variable.
-- Remove the cell identifier and selected uninformative columns.
-- Identify categorical input columns.
-- Apply `OneHotEncoder` to categorical features.
-- Use a Scikit-learn pipeline to combine preprocessing and classification.
-
-### 2. Model Training
-
-Two classifiers are compared:
-
-**Random Forest Classifier**
-
-An ensemble learning algorithm that combines predictions from multiple decision trees to classify observations.
-
-**HistGradientBoosting Classifier**
-
-A gradient boosting algorithm that builds decision trees sequentially, improving the model by learning from previous prediction errors.
-
-### 3. Model Evaluation
-
-- Split the labelled dataset into 75% training data and 25% validation data.
-- Use stratified sampling to preserve class proportions.
-- Evaluate both models using validation accuracy.
-- Apply 5-fold cross-validation to compare model performance.
-- Generate a classification report and confusion matrix for the selected model.
-
-### 4. Feature Importance
-
-Permutation importance is used to understand which input features contribute most to model performance.
-
-It works by shuffling one feature at a time and measuring the resulting decrease in model accuracy. A larger decrease indicates that the model relies more on that feature.
-
-### 5. Final Prediction
-
-After model selection, the selected classifier is retrained using all labelled training records. It then predicts the congestion category for each record in `test_upd.csv`.
-
-The predictions and trained model are saved in the `outputs/` directory.
-
-## 📈 Model Performance
-
-The following results are taken from the project's generated `outputs/validation_report.txt`.
-
-| Model | Validation Accuracy | 5-Fold CV Accuracy |
-|---|---:|---:|
-| Random Forest | 74.41% | 74.30% |
-| **HistGradientBoosting** | **79.70%** | **79.32%** |
-
-**Selected model:** HistGradientBoosting Classifier
-
-The selected model performs approximately 5 percentage points better than Random Forest in both validation and cross-validation accuracy.
-
-### Classification Report
-
-The selected model achieved the following class-wise results on the 25% validation split:
-
-| Congestion Class | Precision | Recall | F1-Score |
-|---|---:|---:|---:|
-| 3G Backhaul | 0.77 | 0.79 | 0.78 |
-| 4G Backhaul | 0.70 | 0.70 | 0.70 |
-| 4G RAN | 0.83 | 0.79 | 0.81 |
-| No Congestion (NC) | 0.89 | 0.90 | 0.90 |
-| **Overall Accuracy** | | | **0.80** |
-
-**Observation:** The model performs best at identifying `NC`. Distinguishing between 4G backhaul and 4G RAN congestion is more challenging and remains an area for improvement.
-
-> **Evaluation note:** The test dataset does not contain ground-truth congestion labels. Therefore, the reported accuracy values come from the labelled training dataset's validation and cross-validation experiments; they are not test-set accuracy.
-
-## ⭐ Key Features
-
-### 📊 Data Exploration
-- View the number of observations, input columns, and congestion categories.
-- Explore the distribution of congestion types.
-- Compare records by RAN vendor.
-- Inspect application traffic statistics.
-- Filter and browse dataset records.
-
-### ⭐ Important Feature Analysis
-- View the top 15 features ranked by permutation importance.
-- Understand how individual input features affect model accuracy.
-
-### 🤖 Interactive Prediction
-- Select a congestion category to choose an example from the dataset.
-- Modify the five most important input values.
-- Get a predicted congestion category.
-- View the model's class probability scores.
-- Compare the prediction with the example's known label.
-
-**Note:** The dashboard's interactive examples are sampled from the training dataset. They are useful for demonstrating the model, but they are not independent real-world test cases.
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- Python 3.10 or later
-- pip
-- Git
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/Pooja-malipatil/Network-Congestion-Prediction.git
-```
-
-### 2. Navigate to the Project Directory
-
-```bash
-cd Network-Congestion-Prediction
-```
-
-### 3. Create a Virtual Environment
-
-**Windows:**
-
-```bash
-python -m venv .venv
-.venv\Scripts\activate
-```
-
-**macOS / Linux:**
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-### 4. Install Dependencies
-
-```bash
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-```
-
-### 5. Train and Evaluate the Models
-
-```bash
-python train_model.py
-```
-
-This command:
-
-- Loads the training and test datasets.
-- Trains and compares both classifiers.
-- Selects the best model using 5-fold cross-validation.
-- Generates the validation report.
-- Calculates permutation feature importance.
-- Saves the final trained model.
-- Generates predictions for the test dataset.
-
-### 6. Launch the Dashboard
-
-```bash
-streamlit run app.py
-```
-
-The Streamlit dashboard will open in your browser.
-
-### 7. Run the Tests
-
-After generating the model and prediction files, execute:
-
-```bash
-python tests.py
-```
-
-The test script checks dataset loading, predictions across all four classes, missing-file handling, model saving, prediction output, and dashboard execution.
-
-## 📁 Generated Outputs
-
-Running `train_model.py` generates the following files:
-
-| Output | Description |
+| Problem | Fix |
 |---|---|
-| `model.joblib` | Saved trained machine learning pipeline |
-| `congestion_predictions.csv` | Predicted congestion labels for test records |
-| `feature_importance.csv` | Permutation importance scores for input features |
-| `validation_report.txt` | Model comparison and classification evaluation results |
+| `OSError: [WinError 1450] Insufficient system resources` | Already handled: training runs with `N_JOBS = 1`. Keep it at 1 on low-memory Windows PCs. |
+| Training takes several minutes | Expected: four models with 5-fold CV run one after another. |
+| `InconsistentVersionWarning` or the model cannot be loaded | The saved model came from a different scikit-learn version. Run `python train_model.py` again. The dashboard also rebuilds a model automatically if loading fails. |
+| `Please replace use_container_width with width` | Already fixed in `app.py`. |
+| `ConnectionResetError: [WinError 10054]` in the terminal | Harmless Windows message when a browser tab closes; the app keeps working. |
+| Dashboard says outputs are missing | Run `python train_model.py` first. |
 
-## 🔮 Future Improvements
+## 🔮 Roadmap
 
-- Improve classification between 4G RAN and 4G backhaul congestion.
-- Perform hyperparameter tuning to improve model performance.
-- Explore additional network performance metrics and historical observations.
-- Evaluate the model on independently labelled, unseen network data.
-- Add model monitoring and prediction history to the dashboard.
-- Explore explainability techniques for individual predictions.
+- Separate 4G backhaul from 4G RAN better (new features, error analysis on misclassified rows).
+- Evaluate on independently labelled data, with a time-based split.
+- Add SHAP-based explanations and a prediction history to the dashboard.
+- Package the model behind a small API for use by monitoring tools.
 
 ## 👩‍💻 Author
 
 **Pooja Malipatil**
 
 - GitHub: [@Pooja-malipatil](https://github.com/Pooja-malipatil)
-- Project Repository: [Network Congestion Prediction](https://github.com/Pooja-malipatil/Network-Congestion-Prediction)
+- Repository: [Network-Congestion-Prediction](https://github.com/Pooja-malipatil/Network-Congestion-Prediction)
 
 ---
 
 <div align="center">
 
-**Built with Python, Scikit-learn, and Streamlit.**
+**Built with Python, Scikit-learn and Streamlit.**
 
 </div>
